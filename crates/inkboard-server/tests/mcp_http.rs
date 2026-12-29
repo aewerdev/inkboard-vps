@@ -859,13 +859,13 @@ fn a_valid_token_gets_in_during_a_block_and_wrong_ones_stay_blocked() {
 
 #[test]
 fn the_plain_http_warning_names_the_token_of_the_agent() {
-    assert!(inkboard_server::http::plain_http_warning(true).contains("token"));
-    assert!(!inkboard_server::http::plain_http_warning(false).contains("token"));
+    assert!(inkboard_server::http::plain_http_warning(true).contains("the token of the remote agent"));
+    assert!(!inkboard_server::http::plain_http_warning(false).contains("the token of the remote agent"));
     let mut site = Site::with("plain", &["Plan"], Options { plain: true, ..Options::default() });
     let page = site.request("GET", "/", &[], b"");
-    assert!(page.body.contains("token"), "{}", page.body);
+    assert!(page.body.contains("the token of the remote agent"), "{}", page.body);
     let mut without = Site::with("plain-off", &["Plan"], Options { plain: true, mcp: false, ..Options::default() });
-    assert!(!without.request("GET", "/", &[], b"").body.contains("token"));
+    assert!(!without.request("GET", "/", &[], b"").body.contains("the token of the remote agent"));
 }
 
 #[test]
