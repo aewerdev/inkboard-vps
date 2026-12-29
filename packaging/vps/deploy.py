@@ -14,15 +14,31 @@ ROOT = Path(__file__).resolve().parents[2]
 REMOTE_INSTALL = r"""
 set -eu
 umask 077
-command -v python3 >/dev/null
-docker compose version >/dev/null
+platform=$(uname -s)
+case "$platform" in
+    Linux|FreeBSD) ;;
+    *) echo "Only Linux and FreeBSD VPS hosts are supported." >&2; exit 1 ;;
+esac
 install_dir="$HOME/.local/share/inkboard-vps"
 mkdir -p "$install_dir"
 cd "$install_dir"
-exec 9>.deploy.lock
-flock -x 9
+case "$platform" in
+    Linux) exec flock "$PWD/.deploy.lock" sh -c "$3" inkboard-vps "$1" "$2" "$platform" ;;
+    FreeBSD) exec lockf -k -t 0 "$PWD/.deploy.lock" sh -c "$3" inkboard-vps "$1" "$2" "$platform" ;;
+esac
+"""
+LOCKED_INSTALL = r"""
+set -eu
+export PATH="$HOME/.cargo/bin:/usr/local/bin:/usr/local/sbin:$PATH"
+command -v python3 >/dev/null
+if [ "$3" = Linux ]; then
+    docker compose version >/dev/null
+fi
 tar -xzf -
 python3 packaging/vps/deploy.py --initialize "$1"
+if [ "$3" = FreeBSD ]; then
+    exec sh packaging/vps/freebsd/install.sh "$1" "$2"
+fi
 cd packaging/vps
 export INKBOARD_IP="$1"
 docker compose config --quiet
@@ -73,9 +89,10 @@ def initialize(ip):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ip", type=public_ipv4)
-    parser.add_argument("--user", help="SSH user, with permission to run Docker on the VPS")
+    parser.add_argument("--user", help="SSH user on the VPS")
     parser.add_argument("--port", type=int, default=22)
     parser.add_argument("--password", action="store_true", help="ask OpenSSH to use password authentication")
+    parser.add_argument("--sudo", action="store_true", help="use non-interactive sudo for FreeBSD service installation")
     parser.add_argument("--initialize", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.initialize:
@@ -89,7 +106,14 @@ def main():
     ssh = ["ssh", "-T", "-o", "StrictHostKeyChecking=ask", "-p", str(args.port)]
     if args.password:
         ssh += ["-o", "PreferredAuthentications=keyboard-interactive,password", "-o", "PubkeyAuthentication=no"]
-    remote_command = shlex.join(["bash", "-c", REMOTE_INSTALL, "inkboard-vps", args.ip])
+    # OpenSSH passes the command through the account's login shell. Keep that
+    # outer command on one line so it also works with FreeBSD csh accounts.
+    launcher = (
+        'install=$(printf %b "$1"); locked=$(printf %b "$2"); '
+        'exec sh -c "$install" inkboard-vps "$3" "$4" "$locked"'
+    )
+    encoded_scripts = [script.replace("\\", "\\\\").replace("\n", "\\n") for script in (REMOTE_INSTALL, LOCKED_INSTALL)]
+    remote_command = shlex.join(["sh", "-c", launcher, "inkboard-vps", *encoded_scripts, args.ip, "sudo" if args.sudo else ""])
     with tempfile.TemporaryFile() as bundle:
         subprocess.run(["git", "archive", "--format=tar.gz", "HEAD"], cwd=ROOT, stdout=bundle, check=True)
         bundle.seek(0)

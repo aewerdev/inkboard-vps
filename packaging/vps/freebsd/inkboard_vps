@@ -1,0 +1,29 @@
+#!/bin/sh
+#
+# PROVIDE: inkboard_vps
+# REQUIRE: NETWORKING
+# BEFORE: caddy
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name=inkboard_vps
+rcvar=inkboard_vps_enable
+load_rc_config "$name"
+: "${inkboard_vps_enable:=NO}"
+
+command=/usr/sbin/daemon
+pidfile=/var/run/inkboard_vps.pid
+app=/usr/local/libexec/inkboard-vps
+config=/usr/local/etc/inkboard-vps
+required_files="$app/inkboard-server $config/ip $config/admin-token"
+start_precmd=inkboard_vps_flags
+
+inkboard_vps_flags()
+{
+    local ip
+    ip=$(cat "$config/ip") || return 1
+    command_args="-f -r -R 5 -P $pidfile -S -T inkboard-vps -u inkboard_vps $app/inkboard-server serve /var/db/inkboard-vps/boards --http 127.0.0.1:8090 --public-url https://$ip --password-file $config/admin-token --web-dir $app/web"
+}
+
+run_rc_command "$1"

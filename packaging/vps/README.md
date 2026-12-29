@@ -2,7 +2,9 @@
 
 This fork adds SSH deployment, browser access over HTTPS at a public IPv4 address, and Obsidian Canvas imports. It uses Inkboard's board registry and web editor.
 
-## Install
+For a FreeBSD VPS, follow the [native FreeBSD installation](freebsd/README.md).
+
+## Install on Linux
 
 On the VPS, use Linux with Docker Engine, the Compose plugin, Python 3 and `flock`. The SSH user needs permission to run Docker. Allow incoming TCP on ports 80 and 443 for Caddy and keep them available for this deployment. On your computer you need Git, Python 3 and OpenSSH.
 
