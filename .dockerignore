@@ -6,3 +6,5 @@ out
 **/dist
 **/dist-e2e
 **/node_modules
+packaging/vps/.env
+packaging/vps/.secrets

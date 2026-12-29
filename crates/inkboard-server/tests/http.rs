@@ -579,6 +579,41 @@ fn an_imported_board_is_rewritten_and_never_replaces_another() {
 }
 
 #[test]
+fn obsidian_canvas_is_imported_as_an_editable_board() {
+    let mut site = Site::start("canvas-import", &[]);
+    let login = site.login();
+    let origin = site.origin();
+    let headers = [
+        ("Cookie", login.cookie.as_str()),
+        ("Origin", &origin),
+        ("X-CSRF-Token", &login.csrf),
+        ("X-Board-Name", "Obsidian"),
+        ("X-Board-Format", "canvas"),
+    ];
+    let canvas = br#"{
+        "nodes": [
+            {"id":"a","type":"text","text":"Start here","x":0,"y":0,"width":250,"height":150},
+            {"id":"b","type":"file","file":"notes/Plan.md","x":400,"y":0,"width":250,"height":150}
+        ],
+        "edges":[{"id":"c","fromNode":"a","toNode":"b"}]
+    }"#;
+    let reply = site.request("POST", "/import", &headers, canvas);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let written = std::fs::read_to_string(site.dir.board("Obsidian")).unwrap();
+    let doc = serial::from_json(&written).unwrap();
+    assert_eq!(doc.name, "Obsidian");
+    assert_eq!(doc.pages[0].objects.len(), 3);
+    assert!(written.contains("Start here"));
+    assert!(written.contains("notes/Plan.md"));
+    assert_eq!(site.request("POST", "/import", &headers, canvas).status, 400);
+
+    let mut invalid = headers;
+    invalid[3].1 = "Invalid";
+    assert_eq!(site.request("POST", "/import", &invalid, b"not JSON").status, 400);
+    assert!(!site.dir.board("Invalid").exists());
+}
+
+#[test]
 fn hostile_files_are_refused_and_leave_nothing() {
     let mut site = Site::start("hostile", &["plan"]);
     let login = site.login();

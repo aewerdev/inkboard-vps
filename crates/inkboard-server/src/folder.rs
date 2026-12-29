@@ -489,7 +489,23 @@ impl Imported {
             LoadError::TooNew(version) => anyhow!("the board was written by a newer version (v{version})"),
             _ => anyhow!("the file is not a board that can be read"),
         })?;
-        let written = serial::to_json(&doc, false);
+        Self::from_document(&doc)
+    }
+
+    /// Converts a JSON Canvas upload. The converter treats file paths and URLs as labels.
+    ///
+    /// # Errors
+    /// If the file is invalid or the resulting board is too large to share.
+    pub fn read_canvas(name: &str, bytes: &[u8]) -> Result<Self> {
+        let text = std::str::from_utf8(bytes).map_err(|_| anyhow!("the file is not UTF-8 text"))?;
+        let text = serial::strip_bom(text);
+        let imported = inkboard_formats::jsoncanvas::import(text, name, &inkboard_core::text::ApproxMeasurer)
+            .map_err(|_| anyhow!("the file is not a JSON Canvas board that can be read"))?;
+        Self::from_document(&imported.doc)
+    }
+
+    fn from_document(doc: &inkboard_core::Document) -> Result<Self> {
+        let written = serial::to_json(doc, false);
         if written.len() > MAX_ASSEMBLY_BYTES {
             bail!("the board is too large to be shared");
         }

@@ -2968,6 +2968,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "inkboard-core",
+ "inkboard-formats",
  "inkboard-host",
  "inkboard-mcp",
  "inkboard-net",

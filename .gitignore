@@ -4,3 +4,7 @@
 .DS_Store
 /out
 /dist
+
+# Local VPS configuration and credentials
+/packaging/vps/.env
+/packaging/vps/.secrets/

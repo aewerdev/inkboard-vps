@@ -1,0 +1,47 @@
+name: inkboard-vps
+
+services:
+  inkboard:
+    build:
+      context: ../..
+      dockerfile: packaging/docker/server.Dockerfile
+    command:
+      - serve
+      - /data
+      - --http
+      - 0.0.0.0:8090
+      - --public-url
+      - https://${INKBOARD_IP:?Run deploy.py to configure the server IP}
+      - --password-file
+      - /run/secrets/inkboard_token
+      - --web-dir
+      - /usr/share/inkboard/web
+    restart: unless-stopped
+    secrets:
+      - inkboard_token
+    volumes:
+      - boards:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  proxy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    environment:
+      INKBOARD_IP: ${INKBOARD_IP:?Run deploy.py to configure the server IP}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+
+secrets:
+  inkboard_token:
+    file: ./.secrets/admin-token
+
+volumes:
+  boards:
+  tls:

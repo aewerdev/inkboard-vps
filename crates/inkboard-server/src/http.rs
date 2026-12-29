@@ -693,6 +693,11 @@ impl Context {
         if let Err(why) = check_id(&id) {
             return refused(why.to_string());
         }
+        let is_canvas = match header_of(parts, "x-board-format") {
+            None | Some("inkboard") => false,
+            Some("canvas") => true,
+            Some(_) => return refused("unknown board format".to_owned()),
+        };
         // One analysis at a time, whatever happens to the connections: the turn is held by the thread that analyses, so a connection that
         // expires or closes does not give it back while the thread still runs. Another file is refused at once, not queued.
         if self.analysing.swap(true, Ordering::SeqCst) {
@@ -700,10 +705,11 @@ impl Context {
         }
         let turn = Turn(self.analysing.clone());
         let read = self.settings.read_import.unwrap_or(Imported::read);
+        let import_name = id.clone();
         // read by a thread of its own: a large file must not hold the page, nor the other requests, while it is parsed
         let board = match tokio::task::spawn_blocking(move || {
             let _turn = turn;
-            read(&bytes)
+            if is_canvas { Imported::read_canvas(&import_name, &bytes) } else { read(&bytes) }
         })
         .await
         {
@@ -875,7 +881,7 @@ impl Context {
         self.page(
             status,
             &format!(
-                "<h1>Inkboard boards</h1>\n{said}<form method=\"post\" action=\"/login\">\n<label>Password <input type=\"password\" name=\"password\" \
+                "<h1>Inkboard boards</h1>\n{said}<form method=\"post\" action=\"/login\">\n<label>Access token <input type=\"password\" name=\"password\" \
                  autocomplete=\"current-password\" required autofocus></label>\n<button>Log in</button>\n</form>\n"
             ),
         )
@@ -908,10 +914,10 @@ impl Context {
             main,
             "</table>\n<h2>Create a board</h2>\n<form method=\"post\" action=\"/create\"><input type=\"hidden\" name=\"csrf\" value=\"{csrf}\">\
              <label>Name <input name=\"id\" maxlength=\"100\" required></label><button>Create</button></form>\n<h2>Import a board</h2>\n\
-             <p><label>File <input type=\"file\" id=\"import-file\" accept=\".inkboard\"></label> \
+             <p><label>File <input type=\"file\" id=\"import-file\" accept=\".inkboard,.canvas\"></label> \
              <label>Name <input id=\"import-name\" maxlength=\"100\" placeholder=\"from the file name\"></label> \
              <button type=\"button\" id=\"import-send\" data-csrf=\"{csrf}\" data-max=\"{}\">Import</button></p>\n\
-             <p id=\"import-said\" role=\"status\"></p>\n<noscript><p>Importing needs JavaScript.</p></noscript>\n",
+             <p id=\"import-said\" role=\"status\"></p>\n<p>For .canvas imports, note attachments and URLs become text labels.</p><noscript><p>Importing needs JavaScript.</p></noscript>\n",
             self.settings.max_import
         );
         self.page(StatusCode::OK, &main)

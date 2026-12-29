@@ -5,16 +5,17 @@ if (send) {
   send.addEventListener("click", async () => {
     const say = (text) => { document.getElementById("import-said").textContent = text; };
     const file = document.getElementById("import-file").files[0];
-    if (!file) return say("Choose a .inkboard file first.");
+    if (!file) return say("Choose a .inkboard or .canvas file first.");
     if (file.size > Number(send.dataset.max)) return say("The file is too large.");
-    const name = document.getElementById("import-name").value || file.name.replace(/\.inkboard$/i, "");
+    const name = document.getElementById("import-name").value || file.name.replace(/\.(inkboard|canvas)$/i, "");
+    const format = /\.canvas$/i.test(file.name) ? "canvas" : "inkboard";
     send.disabled = true;
     say("Sending...");
     try {
       const reply = await fetch("/import", {
         method: "POST",
         credentials: "same-origin",
-        headers: { "X-CSRF-Token": send.dataset.csrf, "X-Board-Name": encodeURIComponent(name), "Content-Type": "application/octet-stream" },
+        headers: { "X-CSRF-Token": send.dataset.csrf, "X-Board-Name": encodeURIComponent(name), "X-Board-Format": format, "Content-Type": "application/octet-stream" },
         body: file,
       });
       if (reply.ok) return location.assign("/");

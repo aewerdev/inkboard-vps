@@ -2,6 +2,8 @@
 
 # Inkboard
 
+**VPS fork** · [Install over SSH, open by IP and import Obsidian Canvas](packaging/vps/README.md).
+
 **A fast, free, fully offline infinite whiteboard — written in Rust.**
 Draw, diagram and present on a native desktop app, import and export the formats you already use, **share a board live with people on other networks (even from a web page, with nothing to install)**, and let an AI agent draw on your board.
 

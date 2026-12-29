@@ -1,0 +1,14 @@
+{
+	default_sni {$INKBOARD_IP}
+}
+
+https://{$INKBOARD_IP} {
+	tls {
+		issuer acme https://acme-v02.api.letsencrypt.org/directory {
+			profile shortlived
+		}
+	}
+
+	encode zstd gzip
+	reverse_proxy inkboard:8090
+}
